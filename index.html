@@ -1487,19 +1487,17 @@ THE SOFTWARE.
     }
 
     #recitalDock {
-      --recital-left: clamp(56px, 5.7vw, 82px);
       --recital-top: 76px;
       position: fixed;
       z-index: 18;
       top: var(--recital-top);
-      left: var(--recital-left);
-      width: min(18.25rem, calc(100vw - var(--recital-left) - 12px));
+      left: 0;
+      width: min(18.25rem, calc(100vw - 12px));
     }
 
     #recitalDock [hidden] { display: none !important; }
 
     #recitalDock.recital-collapsed {
-      left: 0;
       width: max-content;
     }
 
@@ -1520,7 +1518,8 @@ THE SOFTWARE.
       cursor: pointer;
     }
 
-    #recitalShow:not([hidden]) {
+    #recitalShow,
+    #mochiRecital {
       border-left: 0;
       border-top-left-radius: 0;
       border-bottom-left-radius: 0;
@@ -1528,13 +1527,81 @@ THE SOFTWARE.
 
     #mochiRecital {
       padding: 10px 12px 11px;
-      max-height: calc(100vh - var(--recital-top) - 88px);
-      max-height: calc(100dvh - var(--recital-top) - 88px);
+      max-height: clamp(7.5rem, calc(100vh - var(--recital-top) - 98px), 25rem);
+      max-height: clamp(7.5rem, calc(100dvh - var(--recital-top) - 98px), 25rem);
       overflow-y: auto;
       overscroll-behavior: contain;
+      touch-action: pan-y;
       scrollbar-width: thin;
       font-size: .875rem;
       line-height: 1.4;
+    }
+
+    .recital-layout #couturePaletteDock {
+      --palette-top: max(calc(50% - 7.75rem), var(--recital-dock-bottom, 0px));
+      top: var(--palette-top);
+      max-height: calc(100% - var(--palette-top) - 76px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+      touch-action: pan-y;
+      transform: none;
+      transition-property: opacity, box-shadow;
+    }
+
+    .recital-layout #couturePaletteDock button { flex-shrink: 0; }
+
+    #recitalBackdrop .recital-sky-layer,
+    #recitalNotes {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    #recitalLandscape,
+    #recitalLandscapeNext {
+      filter: brightness(calc(1 + var(--recital-daylight, 0) * .44));
+    }
+
+    #recitalBackdrop [hidden] { display: none !important; }
+
+    #recitalNotes {
+      position: fixed;
+      z-index: 8;
+      overflow: hidden;
+    }
+
+    .recital-note {
+      position: absolute;
+      padding: 3px 8px;
+      border: 1px solid #f9d789;
+      border-radius: 999px;
+      color: #ffecb3;
+      background: #252030;
+      box-shadow: 0 2px 12px #15101a99;
+      font-size: 13px;
+      font-weight: 650;
+      white-space: nowrap;
+      animation: recital-note-rise .95s ease-out both;
+    }
+
+    @keyframes recital-note-rise {
+      0% { opacity: 0; transform: translate(-50%, -70%) scale(.85); }
+      16% { opacity: 1; }
+      74% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%, -270%); }
+    }
+
+    @keyframes recital-note-fade {
+      0%, 65% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .recital-note {
+        transform: translate(-50%, -100%);
+        animation-name: recital-note-fade;
+      }
     }
 
     .recital-heading,
@@ -1705,7 +1772,7 @@ THE SOFTWARE.
     }
 
     @media (max-width: 710px) {
-      #recitalDock { width: min(17.5rem, calc(100vw - var(--recital-left) - 12px)); }
+      #recitalDock { width: min(17.5rem, calc(100vw - 12px)); }
       #recitalDock.recital-collapsed { width: max-content; }
       #recitalShow,
       #recitalTrack,
@@ -1713,10 +1780,20 @@ THE SOFTWARE.
       #mochiRecital #recitalHide { min-height: 44px; }
       #recitalVideoOffset { font-size: 1rem; }
     }
+
+    @media (max-width: 740px) {
+      #mochiRecital {
+        max-height: clamp(9.5rem, 37dvh, 21rem);
+      }
+    }
   </style>
 </head>
 <body data-inspector-id="html:c99830a5:4">
   <div id="recitalBackdrop" aria-hidden="true">
+    <div id="recitalSky" class="recital-sky-layer">
+      <canvas id="recitalNightSky"></canvas>
+      <canvas id="recitalDaySky" style="opacity:0"></canvas>
+    </div>
     <canvas id="recitalLandscape"></canvas>
     <canvas id="recitalLandscapeNext" style="opacity:0"></canvas>
     <canvas id="recitalSnow"></canvas>
@@ -1733,6 +1810,7 @@ THE SOFTWARE.
             <option value="builtin:deck-the-halls">装饰大厅 · Deck the Halls</option>
             <option value="builtin:joy-to-the-world">普世欢腾 · Joy to the World</option>
             <option value="builtin:o-christmas-tree">哦，圣诞树 · O Christmas Tree</option>
+            <option value="builtin:ode-to-joy">欢乐颂 · Ode to Joy</option>
             <option value="builtin:winter-dance">黑白影舞 · 原创</option>
           </optgroup>
           <optgroup id="recitalLocalTracks" label="本机曲目" hidden></optgroup>
@@ -1767,7 +1845,7 @@ THE SOFTWARE.
           <button id="recitalVideoRemove" type="button">移除 PV</button>
         </div>
         <details class="recital-credits">
-          <summary>圣诞 MIDI 来源</summary>
+          <summary>内置 MIDI 来源</summary>
           <p>RC Digital（Piano Learning）编配，已释入公有领域。</p>
           <ul>
             <li><a href="https://piano.rc-digital.it/en/silent-night.html" target="_blank" rel="noreferrer">平安夜 · Silent Night</a></li>
@@ -1775,12 +1853,14 @@ THE SOFTWARE.
             <li><a href="https://piano.rc-digital.it/en/deck-the-halls.html" target="_blank" rel="noreferrer">装饰大厅 · Deck the Halls</a></li>
             <li><a href="https://piano.rc-digital.it/en/joy-to-the-world.html" target="_blank" rel="noreferrer">普世欢腾 · Joy to the World</a></li>
             <li><a href="https://piano.rc-digital.it/en/o-christmas-tree.html" target="_blank" rel="noreferrer">哦，圣诞树 · O Christmas Tree</a></li>
+            <li><a href="https://piano.rc-digital.it/en/ode-to-joy.html" target="_blank" rel="noreferrer">欢乐颂 · Ode to Joy</a></li>
           </ul>
         </details>
       </div>
       <p id="recitalStatus" role="status"></p>
     </section>
   </aside>
+  <div id="recitalNotes" aria-hidden="true"></div>
   <div id="canvasContainer" data-inspector-id="html:c99830a5:5"></div>
   <div id="vignetteOverlay" data-inspector-id="html:c99830a5:6"></div>
   <canvas id="overlayFxCanvas" data-inspector-id="html:c99830a5:7"></canvas>
@@ -4129,7 +4209,7 @@ THE SOFTWARE.
             m.hopVel = 2.0;
             m.velZ += (idx % 2 === 0 ? 1 : -1) * 3.2;
             if (idx % 4 === 0) {
-              SoundEngine.playFoley('celesta', m.hNorm);
+              if (!mochiMusicPlaying()) SoundEngine.playFoley('celesta', m.hNorm);
             }
           }, idx * 18);
         });
@@ -4137,8 +4217,29 @@ THE SOFTWARE.
         triggerIceRipple(0, 0);
       }
 
-      function pokeMochi(item) {
-        SoundEngine.unlockAndEnable();
+      const mochiNoteNames = ['C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5', 'G5', 'A5', 'C6', 'D6'];
+      const mochiNoteLayer = document.getElementById('recitalNotes');
+
+      function mochiMusicPlaying() {
+        return recital.isPlaying() || state.autoConcert;
+      }
+
+      function playMochiNote(item, x, y, activate = false) {
+        if (mochiMusicPlaying()) return;
+        if (activate) SoundEngine.unlockAndEnable();
+        const index = item.index % mochiNoteNames.length;
+        SoundEngine.playFoley('celesta', (index + .5) / mochiNoteNames.length);
+        const note = document.createElement('span');
+        note.className = 'recital-note';
+        note.textContent = '♪ ' + mochiNoteNames[index];
+        note.style.left = clamp(x, 24, window.innerWidth - 24) + 'px';
+        note.style.top = Math.max(54, y - 7) + 'px';
+        note.addEventListener('animationend', () => note.remove(), { once: true });
+        if (mochiNoteLayer.childElementCount >= 12) mochiNoteLayer.firstElementChild.remove();
+        mochiNoteLayer.append(note);
+      }
+
+      function pokeMochi(item, event) {
         pulseAura();
         item.squishVel -= 5.6 * (0.6 + state.bounciness * 0.8);
         item.hopVel = 2.5;
@@ -4149,8 +4250,7 @@ THE SOFTWARE.
         item.anchor.getWorldPosition(wp);
         wp.y -= 0.32;
         spawnStardustBurst(wp, 16, Math.random() > 0.5);
-        SoundEngine.playFoley('bounce', item.hNorm);
-        SoundEngine.playFoley('celesta', item.hNorm);
+        playMochiNote(item, event.clientX, event.clientY, true);
       }
 
       function syncNavigationUI() {
@@ -4845,10 +4945,13 @@ THE SOFTWARE.
         };
       }
 
-      function makeWinterStage(landscape, flakes, transition) {
+      function makeWinterStage(landscape, flakes, transition, skyLayer) {
         const background = landscape.getContext('2d');
         const snow = flakes.getContext('2d');
         const nextScene = transition?.getContext('2d');
+        const [nightSky, daySky] = skyLayer
+          ? Array.from(skyLayer.querySelectorAll('canvas'), (canvas) => canvas.getContext('2d'))
+          : [];
         let width = 0;
         let height = 0;
         let unit = 1;
@@ -4856,6 +4959,7 @@ THE SOFTWARE.
         let visibleMood = 0;
         let nextMood = null;
         let transitionStart = 0;
+        let daylight = 0;
         const seeds = Array.from({ length: 70 }, (_, i) => ({
           x: (i * .61803398875 + .18) % 1,
           y: (i * .41421356237 + .32) % 1,
@@ -4979,39 +5083,45 @@ THE SOFTWARE.
           }
         }
 
-        function paintLandscape(ctx, mood) {
+        function paintSky(ctx, day, mood = 0) {
           const sky = ctx.createLinearGradient(0, 0, 0, height);
-          sky.addColorStop(0, mood === 2 ? '#262626' : '#090909');
-          sky.addColorStop(.64, mood === 2 ? '#737373' : mood === 1 ? '#4c4c4c' : '#343434');
-          sky.addColorStop(1, mood === 2 ? '#a7a7a7' : '#838383');
+          sky.addColorStop(0, day ? '#989898' : '#090909');
+          sky.addColorStop(.64, day ? '#eeeeee' : '#343434');
+          sky.addColorStop(1, day ? '#fafafa' : '#838383');
           ctx.fillStyle = sky;
           ctx.fillRect(0, 0, width, height);
 
-          for (let i = 0; i < 110; i++) {
-            const x = width * ((i * .618 + .012) % 1);
-            const y = height * .61 * ((i * .347 + .18) % 1);
-            ctx.fillStyle = i % 9 === 0 ? '#c5c5c5' : '#686868';
-            const dot = Math.max(.66, unit * (i % 9 === 0 ? 1.6 : .84));
-            ctx.fillRect(x, y, dot, dot);
+          if (!day) {
+            for (let i = 0; i < 110; i++) {
+              const x = width * ((i * .618 + .012) % 1);
+              const y = height * .61 * ((i * .347 + .18) % 1);
+              ctx.fillStyle = i % 9 === 0 ? '#c5c5c5' : '#686868';
+              const dot = Math.max(.66, unit * (i % 9 === 0 ? 1.6 : .84));
+              ctx.fillRect(x, y, dot, dot);
+            }
           }
 
-          if (mood === 1) aurora(ctx);
-          const moonX = width * (mood === 1 ? .25 : .76);
-          const moonY = height * (mood === 2 ? .17 : .23);
-          const moonR = (mood === 1 ? 28 : mood === 2 ? 34 : 40) * unit;
-          const moonlight = ctx.createRadialGradient(moonX, moonY, moonR * .45, moonX, moonY, moonR * 3.25);
-          moonlight.addColorStop(0, 'rgba(240,240,240,.39)');
-          moonlight.addColorStop(1, 'rgba(240,240,240,0)');
-          ctx.fillStyle = moonlight;
-          ctx.fillRect(moonX - moonR * 4, moonY - moonR * 4, moonR * 8, moonR * 8);
-          const moon = ctx.createLinearGradient(moonX, moonY - moonR, moonX + moonR, moonY + moonR);
-          moon.addColorStop(0, '#fafafa');
-          moon.addColorStop(1, '#a4a4a4');
-          ctx.fillStyle = moon;
+          const x = width * (day ? .74 : mood === 1 ? .25 : .76);
+          const y = height * (day || mood === 2 ? .175 : .23);
+          const radius = (day ? 48 : mood === 1 ? 28 : mood === 2 ? 34 : 40) * unit;
+          const halo = ctx.createRadialGradient(x, y, radius * .45, x, y, radius * 3.8);
+          halo.addColorStop(0, day ? 'rgba(255,255,255,.9)' : 'rgba(240,240,240,.39)');
+          halo.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = halo;
+          ctx.fillRect(x - radius * 4, y - radius * 4, radius * 8, radius * 8);
+          const disc = ctx.createLinearGradient(x, y - radius, x + radius, y + radius);
+          disc.addColorStop(0, '#ffffff');
+          disc.addColorStop(1, day ? '#f3f3f3' : '#a4a4a4');
+          ctx.fillStyle = disc;
           ctx.beginPath();
-          ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
           ctx.fill();
+        }
 
+        function paintLandscape(ctx, mood) {
+          if (nightSky && daySky) ctx.clearRect(0, 0, width, height);
+          else paintSky(ctx, false, mood);
+          if (mood === 1) aurora(ctx);
           const horizon = height * (mood === 2 ? .77 : .735);
           for (let i = -1; i < 8; i++) {
             const x = width * (i * .174 + .07);
@@ -5045,6 +5155,7 @@ THE SOFTWARE.
           if (!background || !snow) return false;
           if (landscape.hidden) landscape.hidden = flakes.hidden = false;
           if (transition && transition.hidden) transition.hidden = false;
+          if (skyLayer && skyLayer.hidden) skyLayer.hidden = false;
           const ratio = Math.min(1, 1080 / window.innerWidth);
           const w = Math.max(1, Math.round(window.innerWidth * ratio));
           const h = Math.max(1, Math.round(window.innerHeight * ratio));
@@ -5054,6 +5165,13 @@ THE SOFTWARE.
             unit = Math.min(width / 1000, height / 610);
             visibleMood = mood;
             nextMood = null;
+            if (nightSky && daySky) {
+              for (const layer of [nightSky, daySky]) {
+                layer.canvas.width = w;
+                layer.canvas.height = h;
+                paintSky(layer, layer === daySky);
+              }
+            }
             paintLandscape(background, visibleMood);
             if (transition) {
               transition.width = w;
@@ -5065,7 +5183,18 @@ THE SOFTWARE.
           const next = Math.floor(elapsed * 24);
           if (frame === next) return true;
           frame = next;
-          if (mood !== visibleMood && mood !== nextMood) {
+          if (nightSky && daySky) {
+            const phase = Math.floor(elapsed / 30);
+            const fade = Math.min(1, (elapsed % 30) / 3.8);
+            const eased = fade * fade * (3 - 2 * fade);
+            const brightness = Math.round(100 * (phase === 0 ? 0 : phase % 2 ? eased : 1 - eased)) / 100;
+            if (brightness !== daylight) {
+              daylight = brightness;
+              daySky.canvas.style.opacity = String(daylight);
+              skyLayer.parentElement.style.setProperty('--recital-daylight', daylight);
+            }
+          }
+          if (nextMood === null && mood !== visibleMood) {
             if (nextScene) {
               paintLandscape(nextScene, mood);
               nextMood = mood;
@@ -5079,6 +5208,7 @@ THE SOFTWARE.
             const fraction = Math.min(1, Math.max(0, (elapsed - transitionStart) / 1.6));
             if (fraction < 1) transition.style.opacity = String(fraction * fraction * (3 - 2 * fraction));
             else {
+              background.clearRect(0, 0, width, height);
               background.drawImage(transition, 0, 0);
               transition.style.opacity = '0';
               visibleMood = nextMood;
@@ -5100,9 +5230,10 @@ THE SOFTWARE.
           return true;
         }
 
-        return { draw, hide() {
+        return { draw, get daylight() { return daylight; }, hide() {
           if (!landscape.hidden) landscape.hidden = flakes.hidden = true;
           if (transition) transition.hidden = true;
+          if (skyLayer) skyLayer.hidden = true;
         } };
       }
 
@@ -5530,8 +5661,8 @@ THE SOFTWARE.
         };
       }
 
-      function loadChristmasMidi() {
-        const tracks = [["builtin:silent-night", "平安夜 · Silent Night", "TVRoZAAAAAYAAQADAeBNVHJrAAAAFwD/AwAA/1EDCiwqAP9YBAMCGAgA/y8ATVRyawAAAbQA/wMLTWFubyBkZXN0cmEAwAAAkENrhRaAQwA6kEVrgV2ARQATkENrgzqAQwAmkEBrii2AQABzkENrhRaAQwA6kEVrgV2ARQATkENrgzqAQwAmkEBrii2AQABzkEprhnOASgBNkEprgzqASgAmkEdrii2ARwBzkEhrhnOASABNkEhrgzqASAAmkENrii2AQwBzkEVrhnOARQBNkEVrgzqARQAmkEhrhRaASAA6kEdrgV2ARwATkEVrgzqARQAmkENrhRaAQwA6kEVrgV2ARQATkENrgzqAQwAmkEBrii2AQABzkEVrhnOARQBNkEVrgzqARQAmkEhrhRaASAA6kEdrgV2ARwATkEVrgzqARQAmkENrhRaAQwA6kEVrgV2ARQATkENrgzqAQwAmkEBrii2AQABzkEprhnOASgBNkEprgzqASgAmkE1rhRaATQA6kEprgV2ASgATkEdrgzqARwAmkEhrii2ASABzkExrii2ATABzkEhrgzqASAAmkENrgzqAQwAmkEBrgzqAQAAmkENrhRaAQwA6kEFrgV2AQQATkD5rgzqAPgAmkDxrlFqAPAAA/y8ATVRyawAAAcgA/wMNTWFubyBzaW5pc3RyYQDAAACQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQK0yGc4ArAE2QMkyDOoAyACaQK0yGc4ArAE2QMkyDOoAyACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQKUyGc4ApAE2QMEyDOoAwACaQKUyGc4ApAE2QMEyDOoAwACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQKUyGc4ApAE2QMEyDOoAwACaQKUyGc4ApAE2QMEyDOoAwACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQK0yGc4ArAE2QMkyDOoAyACaQK0yGc4ArAE2QMkyDOoAyACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQK0yGc4ArAE2QMkyDOoAyACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3AAD/LwA="], ["builtin:we-wish-you-a-merry-christmas", "圣诞快乐 · We Wish You a Merry Christmas", "TVRoZAAAAAYAAQADAeBNVHJrAAAAFwD/AwAA/1EDB6EgAP9YBAMCGAgA/y8ATVRyawAAASQA/wMLTWFubyBkZXN0cmEAwAAAkD5rgzqAPgAmkENrgzqAQwAmkENrgV2AQwATkEVrgV2ARQATkENrgV2AQwATkEJrgV2AQgATkEBrgzqAQAAmkEBrgzqAQAAmkEBrgzqAQAAmkEVrgzqARQAmkEVrgV2ARQATkEdrgV2ARwATkEVrgV2ARQATkENrgV2AQwATkEJrgzqAQgAmkD5rgzqAPgAmkD5rgzqAPgAmkEdrgzqARwAmkEdrgV2ARwATkEhrgV2ASAATkEdrgV2ARwATkEVrgV2ARQATkENrgzqAQwAmkEBrgzqAQAAmkD5rgV2APgATkD5rgV2APgATkEBrgzqAQAAmkEVrgzqARQAmkEJrgzqAQgAmkENrii2AQwAA/y8ATVRyawAAALIA/wMNTWFubyBzaW5pc3RyYQDAAINgkCtMhnOAKwBNkDJMgzqAMgAmkDBMhnOAMABNkDdMgzqANwAmkC1MhnOALQBNkDRMgzqANAAmkDJMhnOAMgBNkDlMgzqAOQAmkDRMhnOANABNkDtMgzqAOwAmkDBMhnOAMABNkDdMgzqANwAmkDBMgzqAMAAmkDdMgzqANwAmkDJMgzqAMgAmkCtMhnOAKwBNkDJMgzqAMgAA/y8A"], ["builtin:deck-the-halls", "装饰大厅 · Deck the Halls", "TVRoZAAAAAYAAQADAeBNVHJrAAAAFwD/AwAA/1EDCFKuAP9YBAQCGAgA/y8ATVRyawAAAnoA/wMLTWFubyBkZXN0cmEAwAAAkE9rhRaATwA6kE1rgV2ATQATkExrgzqATAAmkEprgzqASgAmkEhrgzqASAAmkEprgzqASgAmkExrgzqATAAmkEhrgzqASAAmkEprgV2ASgATkExrgV2ATAATkE1rgV2ATQATkEprgV2ASgATkExrhRaATAA6kEprgV2ASgATkEhrgzqASAAmkEdrgzqARwAmkEhrhnOASABNkE9rhRaATwA6kE1rgV2ATQATkExrgzqATAAmkEprgzqASgAmkEhrgzqASAAmkEprgzqASgAmkExrgzqATAAmkEhrgzqASAAmkEprgV2ASgATkExrgV2ATAATkE1rgV2ATQATkEprgV2ASgATkExrhRaATAA6kEprgV2ASgATkEhrgzqASAAmkEdrgzqARwAmkEhrhnOASABNkEprhRaASgA6kExrgV2ATAATkE1rgzqATQAmkEprgzqASgAmkExrhRaATAA6kE1rgV2ATQATkE9rgzqATwAmkEprgzqASgAmkExrgV2ATAATkE5rgV2ATgATkE9rgzqATwAmkFFrgV2AUQATkFNrgV2AUwATkFRrgzqAVAAmkFNrgzqAUwAmkFFrgzqAUQAmkE9rhnOATwBNkE9rhRaATwA6kE1rgV2ATQATkExrgzqATAAmkEprgzqASgAmkEhrgzqASAAmkEprgzqASgAmkExrgzqATAAmkEhrgzqASAAmkFFrgV2AUQATkFFrgV2AUQATkFFrgV2AUQATkFFrgV2AUQATkE9rhRaATwA6kE1rgV2ATQATkExrgzqATAAmkEprgzqASgAmkEhrhnOASAAA/y8ATVRyawAAAbYA/wMNTWFubyBzaW5pc3RyYQDAAACQMEyGc4AwAE2QN0yGc4A3AE2QMEyGc4AwAE2QN0yGc4A3AE2QK0yDOoArACaQMkyDOoAyACaQMEyDOoAwACaQN0yDOoA3ACaQK0yDOoArACaQMkyDOoAyACaQMEyDOoAwACaQN0yDOoA3ACaQMEyGc4AwAE2QN0yGc4A3AE2QMEyGc4AwAE2QN0yGc4A3AE2QK0yDOoArACaQMkyDOoAyACaQMEyDOoAwACaQN0yDOoA3ACaQK0yDOoArACaQMkyDOoAyACaQMEyDOoAwACaQN0yDOoA3ACaQK0yGc4ArAE2QMkyGc4AyAE2QMEyDOoAwACaQN0yDOoA3ACaQK0yDOoArACaQMkyDOoAyACaQMkyGc4AyAE2QOUyGc4A5AE2QK0yGc4ArAE2QMkyGc4AyAE2QMEyGc4AwAE2QN0yGc4A3AE2QMEyGc4AwAE2QN0yGc4A3AE2QKUyDOoApACaQMEyDOoAwACaQMEyDOoAwACaQN0yDOoA3ACaQK0yDOoArACaQMkyDOoAyACaQMEyDOoAwACaQN0yDOoA3AAD/LwA="], ["builtin:joy-to-the-world", "普世欢腾 · Joy to the World", "TVRoZAAAAAYAAQADAeBNVHJrAAAAFwD/AwAA/1EDCiwqAP9YBAICGAgA/y8ATVRyawAAAgwA/wMLTWFubyBkZXN0cmEAwAAAkEprgzqASgAmkElrgkuASQAdkEdrboBHAAqQRWuFFoBFADqQQ2uBXYBDABOQQmuDOoBCACaQQGuDOoBAACaQPmuFFoA+ADqQRWuBXYBFABOQR2uFFoBHADqQR2uBXYBHABOQSWuFFoBJADqQSWuBXYBJABOQSmuMCoBKAIEGkEprgV2ASgATkEprgV2ASgATkElrgV2ASQATkEdrgV2ARwATkEVrgV2ARQATkEVrgkuARQAdkENrboBDAAqQQmuBXYBCABOQSmuBXYBKABOQSmuBXYBKABOQSWuBXYBJABOQR2uBXYBHABOQRWuBXYBFABOQRWuCS4BFAB2QQ2tugEMACpBCa4FdgEIAE5BCa4FdgEIAE5BCa4FdgEIAE5BCa4FdgEIAE5BCa4FdgEIAE5BCa26AQgAKkENrboBDAAqQRWuFFoBFADqQQ2tugEMACpBCa26AQgAKkEBrgV2AQAATkEBrgV2AQAATkEBrgV2AQAATkEBrboBAAAqQQmtugEIACpBDa4UWgEMAOpBCa26AQgAKkEBrboBAAAqQQmuBXYBCABOQSmuDOoBKACaQR2uBXYBHABOQRWuCS4BFAB2QQ2tugEMACpBCa4FdgEIAE5BDa4FdgEMAE5BCa4M6gEIAJpBAa4M6gEAAJpA+a4ZzgD4AAP8vAE1UcmsAAAGAAP8DDU1hbm8gc2luaXN0cmEAwAAAkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkCtMgzqAKwAmkDJMgzqAMgAmkC1MgzqALQAmkDJMgzqAMgAmkDlMgzqAOQAmkCtMgzqAKwAmkDJMgzqAMgAmkC1MgzqALQAmkDRMgzqANAAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkC1MgzqALQAmkDRMgzqANAAmkC1MgzqALQAmkDRMgzqANAAmkDJMgzqAMgAmkCtMgzqAKwAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkC1MgzqALQAmkDJMgzqAMgAmkDlMgzqAOQAA/y8A"], ["builtin:o-christmas-tree", "哦，圣诞树 · O Christmas Tree", "TVRoZAAAAAYAAQADAeBNVHJrAAAAFwD/AwAA/1EDCiwqAP9YBAMCGAgA/y8ATVRyawAAAjgA/wMLTWFubyBkZXN0cmEAwAAAkD5rgV2APgATkENrgkuAQwAdkENrboBDAAqQQ2uDOoBDACaQRWuDOoBFACaQR2uCS4BHAB2QR2tugEcACpBHa4UWgEcAOpBHa4FdgEcAE5BFa4FdgEUAE5BHa4FdgEcAE5BIa4M6gEgAJpBCa4M6gEIAJpBFa4M6gEUAJpBDa4M6gEMAghaQPmuBXYA+ABOQQ2uCS4BDAB2QQ2tugEMACpBDa4M6gEMAJpBFa4M6gEUAJpBHa4JLgEcAHZBHa26ARwAKkEdrhRaARwA6kEdrgV2ARwATkEVrgV2ARQATkEdrgV2ARwATkEhrgzqASAAmkEJrgzqAQgAmkEVrgzqARQAmkENrgzqAQwCCFpBKa4FdgEoAE5BKa4FdgEoAE5BHa4FdgEcAE5BMa4UWgEwAOpBKa4FdgEoAE5BKa4FdgEoAE5BIa4FdgEgAE5BIa4UWgEgAOpBIa4FdgEgAE5BIa4FdgEgAE5BFa4FdgEUAE5BKa4UWgEoAOpBIa4FdgEgAE5BIa4FdgEgAE5BHa4FdgEcAE5BHa4M6gEcAghaQPmuBXYA+ABOQQ2uCS4BDAB2QQ2tugEMACpBDa4M6gEMAJpBFa4M6gEUAJpBHa4JLgEcAHZBHa26ARwAKkEdrhRaARwA6kEdrgV2ARwATkEVrgV2ARQATkEdrgV2ARwATkEhrgzqASAAmkEJrgzqAQgAmkEVrgzqARQAmkENrhRaAQwAA/y8ATVRyawAAAVQA/wMNTWFubyBzaW5pc3RyYQDAAIFwkCtMhnOAKwBNkDJMgzqAMgAmkCtMhnOAKwBNkDJMgzqAMgAmkDJMhnOAMgBNkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkCtMgzqAKwAmkCtMhnOAKwBNkDJMgzqAMgAmkCtMhnOAKwBNkDJMgzqAMgAmkDJMhnOAMgBNkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkCtMgzqAKwAmkDBMhnOAMABNkDdMgzqANwAmkDJMhnOAMgBNkDlMgzqAOQAmkDJMhnOAMgBNkDlMgzqAOQAmkCtMhnOAKwBNkDJMgzqAMgAmkCtMhnOAKwBNkDJMgzqAMgAmkCtMhnOAKwBNkDJMgzqAMgAmkDJMhnOAMgBNkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkCtMgzqAKwAA/y8A"]];
+      function loadBundledMidi() {
+        const tracks = [["builtin:silent-night", "平安夜 · Silent Night", "TVRoZAAAAAYAAQADAeBNVHJrAAAAFwD/AwAA/1EDCiwqAP9YBAMCGAgA/y8ATVRyawAAAbQA/wMLTWFubyBkZXN0cmEAwAAAkENrhRaAQwA6kEVrgV2ARQATkENrgzqAQwAmkEBrii2AQABzkENrhRaAQwA6kEVrgV2ARQATkENrgzqAQwAmkEBrii2AQABzkEprhnOASgBNkEprgzqASgAmkEdrii2ARwBzkEhrhnOASABNkEhrgzqASAAmkENrii2AQwBzkEVrhnOARQBNkEVrgzqARQAmkEhrhRaASAA6kEdrgV2ARwATkEVrgzqARQAmkENrhRaAQwA6kEVrgV2ARQATkENrgzqAQwAmkEBrii2AQABzkEVrhnOARQBNkEVrgzqARQAmkEhrhRaASAA6kEdrgV2ARwATkEVrgzqARQAmkENrhRaAQwA6kEVrgV2ARQATkENrgzqAQwAmkEBrii2AQABzkEprhnOASgBNkEprgzqASgAmkE1rhRaATQA6kEprgV2ASgATkEdrgzqARwAmkEhrii2ASABzkExrii2ATABzkEhrgzqASAAmkENrgzqAQwAmkEBrgzqAQAAmkENrhRaAQwA6kEFrgV2AQQATkD5rgzqAPgAmkDxrlFqAPAAA/y8ATVRyawAAAcgA/wMNTWFubyBzaW5pc3RyYQDAAACQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQK0yGc4ArAE2QMkyDOoAyACaQK0yGc4ArAE2QMkyDOoAyACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQKUyGc4ApAE2QMEyDOoAwACaQKUyGc4ApAE2QMEyDOoAwACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQKUyGc4ApAE2QMEyDOoAwACaQKUyGc4ApAE2QMEyDOoAwACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQK0yGc4ArAE2QMkyDOoAyACaQK0yGc4ArAE2QMkyDOoAyACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3ACaQK0yGc4ArAE2QMkyDOoAyACaQMEyGc4AwAE2QN0yDOoA3ACaQMEyGc4AwAE2QN0yDOoA3AAD/LwA="], ["builtin:we-wish-you-a-merry-christmas", "圣诞快乐 · We Wish You a Merry Christmas", "TVRoZAAAAAYAAQADAeBNVHJrAAAAFwD/AwAA/1EDB6EgAP9YBAMCGAgA/y8ATVRyawAAASQA/wMLTWFubyBkZXN0cmEAwAAAkD5rgzqAPgAmkENrgzqAQwAmkENrgV2AQwATkEVrgV2ARQATkENrgV2AQwATkEJrgV2AQgATkEBrgzqAQAAmkEBrgzqAQAAmkEBrgzqAQAAmkEVrgzqARQAmkEVrgV2ARQATkEdrgV2ARwATkEVrgV2ARQATkENrgV2AQwATkEJrgzqAQgAmkD5rgzqAPgAmkD5rgzqAPgAmkEdrgzqARwAmkEdrgV2ARwATkEhrgV2ASAATkEdrgV2ARwATkEVrgV2ARQATkENrgzqAQwAmkEBrgzqAQAAmkD5rgV2APgATkD5rgV2APgATkEBrgzqAQAAmkEVrgzqARQAmkEJrgzqAQgAmkENrii2AQwAA/y8ATVRyawAAALIA/wMNTWFubyBzaW5pc3RyYQDAAINgkCtMhnOAKwBNkDJMgzqAMgAmkDBMhnOAMABNkDdMgzqANwAmkC1MhnOALQBNkDRMgzqANAAmkDJMhnOAMgBNkDlMgzqAOQAmkDRMhnOANABNkDtMgzqAOwAmkDBMhnOAMABNkDdMgzqANwAmkDBMgzqAMAAmkDdMgzqANwAmkDJMgzqAMgAmkCtMhnOAKwBNkDJMgzqAMgAA/y8A"], ["builtin:deck-the-halls", "装饰大厅 · Deck the Halls", "TVRoZAAAAAYAAQADAeBNVHJrAAAAFwD/AwAA/1EDCFKuAP9YBAQCGAgA/y8ATVRyawAAAnoA/wMLTWFubyBkZXN0cmEAwAAAkE9rhRaATwA6kE1rgV2ATQATkExrgzqATAAmkEprgzqASgAmkEhrgzqASAAmkEprgzqASgAmkExrgzqATAAmkEhrgzqASAAmkEprgV2ASgATkExrgV2ATAATkE1rgV2ATQATkEprgV2ASgATkExrhRaATAA6kEprgV2ASgATkEhrgzqASAAmkEdrgzqARwAmkEhrhnOASABNkE9rhRaATwA6kE1rgV2ATQATkExrgzqATAAmkEprgzqASgAmkEhrgzqASAAmkEprgzqASgAmkExrgzqATAAmkEhrgzqASAAmkEprgV2ASgATkExrgV2ATAATkE1rgV2ATQATkEprgV2ASgATkExrhRaATAA6kEprgV2ASgATkEhrgzqASAAmkEdrgzqARwAmkEhrhnOASABNkEprhRaASgA6kExrgV2ATAATkE1rgzqATQAmkEprgzqASgAmkExrhRaATAA6kE1rgV2ATQATkE9rgzqATwAmkEprgzqASgAmkExrgV2ATAATkE5rgV2ATgATkE9rgzqATwAmkFFrgV2AUQATkFNrgV2AUwATkFRrgzqAVAAmkFNrgzqAUwAmkFFrgzqAUQAmkE9rhnOATwBNkE9rhRaATwA6kE1rgV2ATQATkExrgzqATAAmkEprgzqASgAmkEhrgzqASAAmkEprgzqASgAmkExrgzqATAAmkEhrgzqASAAmkFFrgV2AUQATkFFrgV2AUQATkFFrgV2AUQATkFFrgV2AUQATkE9rhRaATwA6kE1rgV2ATQATkExrgzqATAAmkEprgzqASgAmkEhrhnOASAAA/y8ATVRyawAAAbYA/wMNTWFubyBzaW5pc3RyYQDAAACQMEyGc4AwAE2QN0yGc4A3AE2QMEyGc4AwAE2QN0yGc4A3AE2QK0yDOoArACaQMkyDOoAyACaQMEyDOoAwACaQN0yDOoA3ACaQK0yDOoArACaQMkyDOoAyACaQMEyDOoAwACaQN0yDOoA3ACaQMEyGc4AwAE2QN0yGc4A3AE2QMEyGc4AwAE2QN0yGc4A3AE2QK0yDOoArACaQMkyDOoAyACaQMEyDOoAwACaQN0yDOoA3ACaQK0yDOoArACaQMkyDOoAyACaQMEyDOoAwACaQN0yDOoA3ACaQK0yGc4ArAE2QMkyGc4AyAE2QMEyDOoAwACaQN0yDOoA3ACaQK0yDOoArACaQMkyDOoAyACaQMkyGc4AyAE2QOUyGc4A5AE2QK0yGc4ArAE2QMkyGc4AyAE2QMEyGc4AwAE2QN0yGc4A3AE2QMEyGc4AwAE2QN0yGc4A3AE2QKUyDOoApACaQMEyDOoAwACaQMEyDOoAwACaQN0yDOoA3ACaQK0yDOoArACaQMkyDOoAyACaQMEyDOoAwACaQN0yDOoA3AAD/LwA="], ["builtin:joy-to-the-world", "普世欢腾 · Joy to the World", "TVRoZAAAAAYAAQADAeBNVHJrAAAAFwD/AwAA/1EDCiwqAP9YBAICGAgA/y8ATVRyawAAAgwA/wMLTWFubyBkZXN0cmEAwAAAkEprgzqASgAmkElrgkuASQAdkEdrboBHAAqQRWuFFoBFADqQQ2uBXYBDABOQQmuDOoBCACaQQGuDOoBAACaQPmuFFoA+ADqQRWuBXYBFABOQR2uFFoBHADqQR2uBXYBHABOQSWuFFoBJADqQSWuBXYBJABOQSmuMCoBKAIEGkEprgV2ASgATkEprgV2ASgATkElrgV2ASQATkEdrgV2ARwATkEVrgV2ARQATkEVrgkuARQAdkENrboBDAAqQQmuBXYBCABOQSmuBXYBKABOQSmuBXYBKABOQSWuBXYBJABOQR2uBXYBHABOQRWuBXYBFABOQRWuCS4BFAB2QQ2tugEMACpBCa4FdgEIAE5BCa4FdgEIAE5BCa4FdgEIAE5BCa4FdgEIAE5BCa4FdgEIAE5BCa26AQgAKkENrboBDAAqQRWuFFoBFADqQQ2tugEMACpBCa26AQgAKkEBrgV2AQAATkEBrgV2AQAATkEBrgV2AQAATkEBrboBAAAqQQmtugEIACpBDa4UWgEMAOpBCa26AQgAKkEBrboBAAAqQQmuBXYBCABOQSmuDOoBKACaQR2uBXYBHABOQRWuCS4BFAB2QQ2tugEMACpBCa4FdgEIAE5BDa4FdgEMAE5BCa4M6gEIAJpBAa4M6gEAAJpA+a4ZzgD4AAP8vAE1UcmsAAAGAAP8DDU1hbm8gc2luaXN0cmEAwAAAkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkCtMgzqAKwAmkDJMgzqAMgAmkC1MgzqALQAmkDJMgzqAMgAmkDlMgzqAOQAmkCtMgzqAKwAmkDJMgzqAMgAmkC1MgzqALQAmkDRMgzqANAAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkC1MgzqALQAmkDRMgzqANAAmkC1MgzqALQAmkDRMgzqANAAmkDJMgzqAMgAmkCtMgzqAKwAmkDJMgzqAMgAmkDlMgzqAOQAmkDJMgzqAMgAmkC1MgzqALQAmkDJMgzqAMgAmkDlMgzqAOQAA/y8A"], ["builtin:o-christmas-tree", "哦，圣诞树 · O Christmas Tree", "TVRoZAAAAAYAAQADAeBNVHJrAAAAFwD/AwAA/1EDCiwqAP9YBAMCGAgA/y8ATVRyawAAAjgA/wMLTWFubyBkZXN0cmEAwAAAkD5rgV2APgATkENrgkuAQwAdkENrboBDAAqQQ2uDOoBDACaQRWuDOoBFACaQR2uCS4BHAB2QR2tugEcACpBHa4UWgEcAOpBHa4FdgEcAE5BFa4FdgEUAE5BHa4FdgEcAE5BIa4M6gEgAJpBCa4M6gEIAJpBFa4M6gEUAJpBDa4M6gEMAghaQPmuBXYA+ABOQQ2uCS4BDAB2QQ2tugEMACpBDa4M6gEMAJpBFa4M6gEUAJpBHa4JLgEcAHZBHa26ARwAKkEdrhRaARwA6kEdrgV2ARwATkEVrgV2ARQATkEdrgV2ARwATkEhrgzqASAAmkEJrgzqAQgAmkEVrgzqARQAmkENrgzqAQwCCFpBKa4FdgEoAE5BKa4FdgEoAE5BHa4FdgEcAE5BMa4UWgEwAOpBKa4FdgEoAE5BKa4FdgEoAE5BIa4FdgEgAE5BIa4UWgEgAOpBIa4FdgEgAE5BIa4FdgEgAE5BFa4FdgEUAE5BKa4UWgEoAOpBIa4FdgEgAE5BIa4FdgEgAE5BHa4FdgEcAE5BHa4M6gEcAghaQPmuBXYA+ABOQQ2uCS4BDAB2QQ2tugEMACpBDa4M6gEMAJpBFa4M6gEUAJpBHa4JLgEcAHZBHa26ARwAKkEdrhRaARwA6kEdrgV2ARwATkEVrgV2ARQATkEdrgV2ARwATkEhrgzqASAAmkEJrgzqAQgAmkEVrgzqARQAmkENrhRaAQwAA/y8ATVRyawAAAVQA/wMNTWFubyBzaW5pc3RyYQDAAIFwkCtMhnOAKwBNkDJMgzqAMgAmkCtMhnOAKwBNkDJMgzqAMgAmkDJMhnOAMgBNkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkCtMgzqAKwAmkCtMhnOAKwBNkDJMgzqAMgAmkCtMhnOAKwBNkDJMgzqAMgAmkDJMhnOAMgBNkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkCtMgzqAKwAmkDBMhnOAMABNkDdMgzqANwAmkDJMhnOAMgBNkDlMgzqAOQAmkDJMhnOAMgBNkDlMgzqAOQAmkCtMhnOAKwBNkDJMgzqAMgAmkCtMhnOAKwBNkDJMgzqAMgAmkCtMhnOAKwBNkDJMgzqAMgAmkDJMhnOAMgBNkDlMgzqAOQAmkDJMgzqAMgAmkDlMgzqAOQAmkCtMgzqAKwAA/y8A"], ["builtin:ode-to-joy", "欢乐颂 · Ode to Joy", "TVRoZAAAAAYAAQADAeBNVHJrAAAAFwD/AwAA/1EDCSfAAP9YBAQCGAgA/y8ATVRyawAAASQA/wMLTWFubyBkZXN0cmEAwAAAkExrgzqATAAmkExrgzqATAAmkE1rgzqATQAmkE9rgzqATwAmkE9rgzqATwAmkE1rgzqATQAmkExrgzqATAAmkEprgzqASgAmkEhrgzqASAAmkEhrgzqASAAmkEprgzqASgAmkExrgzqATAAmkExrhRaATAA6kEprgV2ASgATkEprhnOASgBNkExrgzqATAAmkExrgzqATAAmkE1rgzqATQAmkE9rgzqATwAmkE9rgzqATwAmkE1rgzqATQAmkExrgzqATAAmkEprgzqASgAmkEhrgzqASAAmkEhrgzqASAAmkEprgzqASgAmkExrgzqATAAmkEprhRaASgA6kEhrgV2ASAATkEhrhnOASAAA/y8ATVRyawAAAN4A/wMNTWFubyBzaW5pc3RyYQDAAACQMEyGc4AwAE2QN0yGc4A3AE2QMEyDOoAwACaQN0yDOoA3ACaQK0yDOoArACaQMkyDOoAyACaQMEyGc4AwAE2QN0yGc4A3AE2QK0yGc4ArAE2QMkyGc4AyAE2QMEyGc4AwAE2QN0yGc4A3AE2QMEyDOoAwACaQN0yDOoA3ACaQK0yDOoArACaQMkyDOoAyACaQMEyGc4AwAE2QN0yGc4A3AE2QK0yDOoArACaQMkyDOoAyACaQMEyDOoAwACaQN0yDOoA3AAD/LwA="]];
         return tracks.map(([id, name, encoded]) => {
           const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
           return [id, readRecitalMidi(bytes.buffer, name)];
@@ -5599,37 +5730,84 @@ THE SOFTWARE.
         const show = document.getElementById('recitalShow');
         const hide = document.getElementById('recitalHide');
         const island = document.getElementById('installationIsland');
+        const topIcons = document.getElementById('topRightIcons');
         const palette = document.getElementById('couturePaletteDock');
+        const dispenser = document.getElementById('dispenserDock');
+        const moodControl = document.getElementById('hearthPartyHud');
+        const bottomControls = document.getElementById('spatialControlDock');
         const mediaToggle = document.getElementById('recitalMediaToggle');
         const media = document.getElementById('recitalMediaSettings');
-        const visibilityKey = 'mochitree.recitalVisibility';
+        let stage;
+        let zoom = null;
+        let panX = 0;
+        let panY = 0;
+        let projectionWidth = 0;
+        let projectionHeight = 0;
+        document.body.classList.add('recital-layout');
 
         function setVisible(open, focus = false) {
           dock.classList.toggle('recital-collapsed', !open);
           panel.hidden = !open;
           show.hidden = open;
           show.setAttribute('aria-expanded', String(open));
-          if (focus) {
-            try { localStorage.setItem(visibilityKey, open ? 'open' : 'closed'); } catch (_) {}
-            (open ? hide : show).focus();
-          }
+          if (focus) (open ? hide : show).focus();
+          positionDock();
         }
 
         function positionDock() {
-          const tools = island.getBoundingClientRect();
-          const colorDock = palette.getBoundingClientRect();
-          dock.style.setProperty('--recital-top', Math.ceil(tools.bottom + 10) + 'px');
-          dock.style.setProperty('--recital-left', Math.ceil(Math.max(tools.left, colorDock.right + 8)) + 'px');
+          const toolbarBottom = Math.max(island.getBoundingClientRect().bottom, topIcons.getBoundingClientRect().bottom);
+          const dockTop = Math.ceil(toolbarBottom + 10);
+          dock.style.setProperty('--recital-top', dockTop + 'px');
+          const player = (panel.hidden ? show : panel).getBoundingClientRect();
+          document.body.style.setProperty('--recital-dock-bottom', Math.ceil(player.bottom + 10) + 'px');
+          const width = window.innerWidth;
+          const height = window.innerHeight;
+          if (panel.hidden) {
+            stage = { x: 0, y: 0, zoom: 1 };
+            return;
+          }
+          const stacked = width <= 740 || width / height < .85;
+          const left = stacked ? palette.getBoundingClientRect().right + 9 : player.right + 16;
+          const right = Math.max(left + 1, dispenser.getBoundingClientRect().left - 12);
+          const top = stacked ? player.bottom + 24 : dockTop;
+          const floor = Math.min(bottomControls.getBoundingClientRect().top, moodControl.getBoundingClientRect().top);
+          const bottom = Math.max(top + 1, floor - 12);
+          const portrait = width / height < .85;
+          stage = {
+            x: (left + right - width) / 2,
+            y: (top + bottom - height) / 2 - height * .016,
+            zoom: Math.min(1, (right - left) / (height * (portrait ? .89 : .91)),
+              (bottom - top) / (height * (portrait ? .94 : 1.09)))
+          };
         }
 
-        let preference;
-        try { preference = localStorage.getItem(visibilityKey); } catch (_) {}
-        setVisible(preference ? preference === 'open' : !(window.innerWidth <= 710 || window.innerHeight < 450));
+        function frameCamera(dt, povBlend) {
+          const width = window.innerWidth;
+          const height = window.innerHeight;
+          const ease = zoom === null ? 1 : 1 - Math.exp(-8 * dt);
+          const share = 1 - povBlend;
+          const nextX = panX + (share * stage.x - panX) * ease;
+          const nextY = panY + (share * stage.y - panY) * ease;
+          const currentZoom = zoom ?? 1;
+          const nextZoom = currentZoom + ((1 + share * (stage.zoom - 1)) - currentZoom) * ease;
+          if (zoom !== null && projectionWidth === width && projectionHeight === height
+            && Math.abs(nextX - panX) < .01 && Math.abs(nextY - panY) < .01 && Math.abs(nextZoom - zoom) < .00006) return;
+          panX = nextX;
+          panY = nextY;
+          zoom = nextZoom;
+          projectionWidth = width;
+          projectionHeight = height;
+          camera.zoom = zoom;
+          camera.setViewOffset(width, height, -panX, -panY, width, height);
+        }
+
+        setVisible(true);
         show.addEventListener('click', () => setVisible(true, true));
         hide.addEventListener('click', () => setVisible(false, true));
         mediaToggle.addEventListener('click', () => {
           media.hidden = !media.hidden;
           mediaToggle.setAttribute('aria-expanded', String(!media.hidden));
+          positionDock();
         });
         dock.addEventListener('keydown', (event) => {
           if (event.key !== 'Escape' || panel.hidden) return;
@@ -5637,6 +5815,7 @@ THE SOFTWARE.
             media.hidden = true;
             mediaToggle.setAttribute('aria-expanded', 'false');
             mediaToggle.focus();
+            positionDock();
           } else {
             setVisible(false, true);
           }
@@ -5645,10 +5824,9 @@ THE SOFTWARE.
         window.addEventListener('resize', positionDock);
         if (window.ResizeObserver) {
           const observer = new ResizeObserver(positionDock);
-          observer.observe(island);
-          observer.observe(palette);
+          for (const element of [island, topIcons, panel, dispenser, moodControl, bottomControls]) observer.observe(element);
         }
-        positionDock();
+        return frameCamera;
       }
 
       const recital = (() => {
@@ -5662,7 +5840,7 @@ THE SOFTWARE.
         const midiInput = get('MidiFile');
         const videoInput = get('VideoFile');
         const backdrop = get('Backdrop');
-        const winter = makeWinterStage(get('Landscape'), get('Snow'), get('LandscapeNext'));
+        const winter = makeWinterStage(get('Landscape'), get('Snow'), get('LandscapeNext'), get('Sky'));
         const converterInput = get('ConvertFile');
         const videoSettings = get('VideoSettings');
         const videoName = get('VideoName');
@@ -5671,7 +5849,7 @@ THE SOFTWARE.
 
         const builtInTracks = new Map([
           ['builtin:jingle-bells', makeJingleBellsScore()],
-          ...loadChristmasMidi(),
+          ...loadBundledMidi(),
           ['builtin:winter-dance', makeDemoScore()]
         ]);
         const firstBuiltInTrack = 'builtin:jingle-bells';
@@ -5689,6 +5867,8 @@ THE SOFTWARE.
         let videoRevision = 0;
         let backdropEnergy = 0;
         let videoBackdropStrength = 0;
+        let sceneryBeat = 0;
+        let previousSceneryBeat = null;
 
         function position() {
           if (!playback) return playhead;
@@ -5860,10 +6040,13 @@ THE SOFTWARE.
           const motionDt = Math.min(.09, dt);
           if (running) bounceMelody(seconds, elapsed);
           backdropEnergy = Math.max(0, backdropEnergy - motionDt * 1.9);
-          const mood = Math.floor(beat / 8) % 3;
+          sceneryBeat += running && previousSceneryBeat !== null && beat >= previousSceneryBeat
+            ? beat - previousSceneryBeat : dt * (running ? tempo.bpm / 60 : .84);
+          previousSceneryBeat = running ? beat : null;
+          const mood = Math.floor(sceneryBeat / 8) % 3;
           if (videoBackdropStrength > 0) winter.hide();
           else skyUniforms.uBackdropBlend.value = winter.draw(elapsed, mood, backdropEnergy)
-            ? .46 + .038 * backdropEnergy : 0;
+            ? .54 + .34 * winter.daylight + .036 * backdropEnergy : 0;
           const targetSpeed = running ? tempo.bpm * Math.PI / 600 : 0;
           musicSpeed += (targetSpeed - musicSpeed) * (1 - Math.exp(-5.4 * motionDt));
           if (!running && musicSpeed < .10) {
@@ -6180,9 +6363,9 @@ THE SOFTWARE.
           pause();
         });
 
-        setUpRecitalDock();
+        const frameCamera = setUpRecitalDock();
         refreshControls();
-        return { pause, frame };
+        return { pause, frame, frameCamera, isPlaying: () => playback !== null };
       })();
 
       // Breath / Wind Gust Sensor
@@ -6622,7 +6805,7 @@ THE SOFTWARE.
 
       container.addEventListener('pointerdown', (e) => {
         wakeUI();
-        SoundEngine.unlockAndEnable();
+        if (!mochiMusicPlaying()) SoundEngine.unlockAndEnable();
         atelierDrawer.classList.remove('open');
         atelierToggle.classList.remove('active');
 
@@ -6646,7 +6829,6 @@ THE SOFTWARE.
             dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), wp);
             picked.dragLocalTarget.copy(picked.curPos);
             picked.squishVel -= 3.2;
-            SoundEngine.playFoley('extrude');
             container.classList.add('dragging');
             return;
           }
@@ -6705,7 +6887,7 @@ THE SOFTWARE.
             lastHoveredMochi = m;
             m.squishVel -= 2.2 * (0.5 + state.bounciness * 0.6);
             m.velZ += (Math.random() - 0.5) * 2.6;
-            SoundEngine.playFoley('celesta', m.hNorm);
+            if (e.pointerType !== 'touch') playMochiNote(m, e.clientX, e.clientY);
           }
         } else {
           lastHoveredMochi = null;
@@ -6722,11 +6904,11 @@ THE SOFTWARE.
           tetherLine.visible = false;
 
           if (state.movedDist < 7) {
-            pokeMochi(m);
+            pokeMochi(m, e);
           } else {
             m.squishVel -= 4.8 * (0.6 + state.bounciness * 0.7);
             m.velZ += 3.2;
-            SoundEngine.playFoley('bounce', m.hNorm);
+            if (!mochiMusicPlaying()) SoundEngine.playFoley('bounce', m.hNorm);
           }
           return;
         }
@@ -6789,6 +6971,15 @@ THE SOFTWARE.
             }
           }
         }
+      });
+
+      window.addEventListener('pointercancel', () => {
+        if (state.draggedMochi) state.draggedMochi.isDragged = false;
+        state.draggedMochi = null;
+        state.isDraggingScene = false;
+        lastHoveredMochi = null;
+        tetherLine.visible = false;
+        container.classList.remove('dragging');
       });
 
       container.addEventListener('wheel', (e) => {
@@ -6865,6 +7056,7 @@ THE SOFTWARE.
         const w = Math.max(1, window.innerWidth);
         const h = Math.max(1, window.innerHeight);
         camera.aspect = w / h;
+        recital.frameCamera(0, state.sitPovBlend);
         camera.updateProjectionMatrix();
         applyRenderQuality();
         overlayScale = Math.min(window.devicePixelRatio || 1, 1.25);
@@ -7050,6 +7242,7 @@ THE SOFTWARE.
         starFlareStreak.material.opacity = 0.42 + 0.18 * Math.sin(elapsed * 2.7);
 
         state.sitPovBlend = lerp(state.sitPovBlend, state.sitPovActive ? 1 : 0, dt * 4.5);
+        recital.frameCamera(dt, state.sitPovBlend);
         const lens = CAMERA_LENSES[state.lensIdx] || CAMERA_LENSES[0];
         const portraitBoost = camera.aspect < 0.85 ? 2.4 : 0.0;
         state.camDistCur = lerp(state.camDistCur, lens.dist + portraitBoost, dt * 4.5);
