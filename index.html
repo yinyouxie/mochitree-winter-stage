@@ -1580,29 +1580,32 @@ THE SOFTWARE.
 
     .recital-note {
       position: absolute;
-      font: bold 35px/1 "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", sans-serif;
-      text-shadow: 0 2px 2px #142037, 0 0 13px currentColor;
-      -webkit-text-stroke: .6px #192332;
+      font: 600 clamp(26px, 4.5vw, 34px)/1 "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", sans-serif;
+      text-shadow: 0 1px 3px #142037a6, 0 0 9px currentColor;
       white-space: nowrap;
-      animation: recital-note-rise .72s cubic-bezier(.25, .73, .46, 1) both;
+      animation: recital-note-float var(--note-life) linear both, recital-note-focus var(--note-life) linear both;
     }
 
-    @keyframes recital-note-rise {
-      0% { opacity: 0; transform: translate(-50%, -35%) scale(.52); }
-      18% { opacity: 1; transform: translate(-50%, -95%) scale(1.13); }
-      56% { opacity: 1; }
-      100% { opacity: 0; transform: translate(calc(-50% + var(--note-drift)), -250%) rotate(var(--note-turn)) scale(.80); }
+    @keyframes recital-note-float {
+      0% { transform: translate(-50%, -48%) rotate(0deg) scale(.90); }
+      37% { transform: translate(calc(-50% + var(--note-sway)), calc(-48% - var(--note-lift) * .39)) rotate(calc(var(--note-turn) * -.25)) scale(1); }
+      71% { transform: translate(calc(-50% + var(--note-drift) * .58), calc(-48% - var(--note-lift) * .75)) rotate(calc(var(--note-turn) * .45)) scale(1.02); }
+      100% { transform: translate(calc(-50% + var(--note-drift)), calc(-48% - var(--note-lift))) rotate(var(--note-turn)) scale(1.04); }
     }
 
-    @keyframes recital-note-fade {
-      0%, 65% { opacity: 1; }
-      100% { opacity: 0; }
+    @keyframes recital-note-focus {
+      0% { opacity: 0; filter: blur(3.2px); }
+      18% { opacity: .55; filter: blur(1.4px); }
+      38% { opacity: .96; filter: blur(0); }
+      54% { opacity: .9; filter: blur(.15px); }
+      79% { opacity: .35; filter: blur(1.35px); }
+      100% { opacity: 0; filter: blur(3.3px); }
     }
 
     @media (prefers-reduced-motion: reduce) {
       .recital-note {
         transform: translate(-50%, -100%);
-        animation-name: recital-note-fade;
+        animation: recital-note-focus var(--note-life) linear both;
       }
     }
 
@@ -1833,7 +1836,7 @@ THE SOFTWARE.
         <select id="recitalTrack" aria-label="曲库">
           <optgroup label="内置曲目">
             <option value="builtin:jingle-bells">Jingle Bells · 铃儿响叮当</option>
-            <option value="builtin:silent-night">平安夜 · Silent Night</option>
+            <option value="builtin:silent-night" selected>平安夜 · Silent Night</option>
             <option value="builtin:we-wish-you-a-merry-christmas">圣诞快乐 · We Wish You a Merry Christmas</option>
             <option value="builtin:deck-the-halls">装饰大厅 · Deck the Halls</option>
             <option value="builtin:joy-to-the-world">普世欢腾 · Joy to the World</option>
@@ -1870,7 +1873,7 @@ THE SOFTWARE.
       </div>
       <div id="recitalMediaSettings" class="recital-settings" hidden>
         <div class="recital-files">
-          <button id="recitalConvertChoose" type="button" aria-label="转换 MP3 或 MP4，优先提取主旋律">转换主旋律 · MP3 / MP4</button>
+          <button id="recitalConvertChoose" type="button" aria-label="转换 MP3 或 MP4，突出主旋律并弱化伴奏">转换 MP3 / MP4</button>
           <button id="recitalMidiChoose" type="button">导入 MIDI</button>
           <button id="recitalVideoChoose" type="button">导入背景 PV</button>
         </div>
@@ -2501,10 +2504,10 @@ THE SOFTWARE.
 
           return {
             context: ac,
-            play(pitch, at, velocity) {
+            play(pitch, at, velocity, gain = 1) {
               if (activeVoices >= 72) return;
               const freq = 440 * Math.pow(2, (pitch - 69) / 12);
-              const level = 0.3 + 0.7 * velocity;
+              const level = (0.3 + 0.7 * velocity) * gain;
               const osc = scheduleCelesta(ac, freq, at, input, level);
               activeVoices++;
               osc.onended = () => { activeVoices--; };
@@ -4283,10 +4286,14 @@ THE SOFTWARE.
         note.style.left = clamp(x, 21, window.innerWidth - 21) + 'px';
         note.style.top = clamp(y, 52, window.innerHeight - 20) + 'px';
         note.style.color = mochiNoteColors[index % mochiNoteColors.length];
-        note.style.setProperty('--note-drift', (index % 2 ? 1 : -1) * (12 + (index % 3) * 8) + 'px');
-        note.style.setProperty('--note-turn', (index % 2 ? 13 : -13) + 'deg');
+        const direction = index % 2 ? 1 : -1;
+        note.style.setProperty('--note-sway', direction * (-4 + Math.random() * 6) + 'px');
+        note.style.setProperty('--note-drift', direction * (13 + Math.random() * 13) + 'px');
+        note.style.setProperty('--note-lift', 43 + Math.random() * 20 + 'px');
+        note.style.setProperty('--note-turn', direction * (4 + Math.random() * 5) + 'deg');
+        note.style.setProperty('--note-life', 1.30 + Math.random() * .24 + 's');
         note.addEventListener('animationend', () => note.remove(), { once: true });
-        if (mochiNoteLayer.childElementCount >= 12) mochiNoteLayer.firstElementChild.remove();
+        if (mochiNoteLayer.childElementCount >= 20) mochiNoteLayer.firstElementChild.remove();
         mochiNoteLayer.append(note);
       }
 
@@ -5311,7 +5318,59 @@ THE SOFTWARE.
           return pitches;
         }
 
-        function analyze(samples, sampleRate) {
+        function collectAccompaniment(candidates, lead, secondsPerFrame, reportProgress) {
+          const voices = [[], []];
+          const strength = [.24, .17];
+          const minimumFrames = [.12, .16].map((seconds) => Math.ceil(seconds / secondsPerFrame));
+          const noteGap = [.56, .65];
+          const refreshFrames = [.96, 1.28].map((seconds) => Math.round(seconds / secondsPerFrame));
+          const octave = (distance) => distance === 12 || distance === 19 || distance === 24 || distance === 28;
+          for (let voice = 0; voice < voices.length; voice++) {
+            let active;
+            let availableAt = 0;
+
+            function finish() {
+              if (!active) return;
+              const { pitch, start, last, coincident, total, evidence } = active;
+              const frames = last - start + 1;
+              const time = start * secondsPerFrame;
+              if (frames >= minimumFrames[voice] && coincident / total >= .46 && time >= availableAt) {
+                const velocity = (voice ? .35 : .49) + .22 * Math.min(1, evidence / total / .65);
+                voices[voice].push({ pitch, time, velocity, length: frames * secondsPerFrame, gain: strength[voice] });
+                availableAt = time + noteGap[voice];
+              }
+              active = undefined;
+            }
+
+            let leadIndex = 0;
+            for (let frame = 0, offset = voice * 2; offset < candidates.length; frame++, offset += 4) {
+              if (frame % 512 === 0) reportProgress(.95 + .02 * voice + .02 * (offset / candidates.length));
+              const time = frame * secondsPerFrame;
+              while (leadIndex < lead.length && time >= lead[leadIndex].time + lead[leadIndex].length) leadIndex++;
+              const melody = lead[leadIndex];
+              const singing = melody && time >= melody.time;
+              const pitch = candidates[offset];
+              const evidence = candidates[offset + 1];
+              const support = voice === 0 ? 0 : candidates[offset - 2];
+              const conflicts = singing && (pitch >= melody.pitch - (voice ? 2 : 5)
+                || (voice !== 0 && octave(melody.pitch - pitch)));
+              if (!pitch || conflicts || (support && octave(pitch - support))) {
+                if (active && frame - active.last > 2) finish();
+                continue;
+              }
+              if (active && (pitch !== active.pitch || frame - active.last > 3 || frame - active.start >= refreshFrames[voice])) finish();
+              if (!active) active = { pitch, start: frame, last: frame, coincident: 0, total: 0, evidence: 0 };
+              active.last = frame;
+              active.coincident += singing ? 1 : 0;
+              active.total++;
+              active.evidence += evidence;
+            }
+            finish();
+          }
+          return voices.flat();
+        }
+
+        function analyze(samples, sampleRate, includeBacking) {
           const size = 2048;
           const hop = Math.round(sampleRate * .024);
           const frames = Math.ceil(samples.length / hop);
@@ -5347,6 +5406,7 @@ THE SOFTWARE.
           const salience = new Float32Array(frames * states);
           const candidates = new Float32Array(states);
           const volume = new Float32Array(frames);
+          const accompaniment = includeBacking ? new Float32Array(frames * 4) : null;
           let peakSample = 0;
           for (const value of samples) peakSample = Math.max(peakSample, Math.abs(value));
           const silence = Math.max(.0006, peakSample * .011);
@@ -5403,6 +5463,38 @@ THE SOFTWARE.
             return Math.max(0, value - proximity * bassStrength * harmonicLeak[harmonic]);
           }
 
+          function trackedBass(bin, level, rms) {
+            if (!bin || level < rms * 29) return;
+            const pitch = 69 + 12 * Math.log2(bin * sampleRate / (size * 440));
+            const key = Math.round(pitch);
+            if (Math.abs(pitch - key) > .36) return;
+            return { pitch: key < 43 ? key + 12 : key, confidence: Math.min(1, level / (rms * 110)) };
+          }
+
+          function findAccompaniment(frame, rms, bassBin, bassStrength, peakScore) {
+            const offset = frame * 4;
+            const bass = trackedBass(bassBin, bassStrength, rms);
+            if (bass) {
+              accompaniment[offset] = bass.pitch;
+              accompaniment[offset + 1] = bass.confidence;
+            }
+            let bestInner = 0;
+            let innerStrength = Math.max(rms * 9.5, peakScore * .18);
+            for (let pitch = 53; pitch <= 68; pitch++) {
+              const bin = noteBins[pitch];
+              const root = leadPeak(bin, bassBin, bassStrength);
+              if (root <= innerStrength) continue;
+              const lower = Math.max(leadPeak(bin / 2, bassBin, bassStrength), leadPeak(bin / 3, bassBin, bassStrength));
+              if (root < .72 * lower) continue;
+              bestInner = pitch;
+              innerStrength = root;
+            }
+            if (bestInner) {
+              accompaniment[offset + 2] = bestInner;
+              accompaniment[offset + 3] = Math.min(1, innerStrength / (rms * 78));
+            }
+          }
+
           for (let frame = 0; frame < frames; frame++) {
             const rms = spectrum(frame * hop);
             volume[frame] = rms;
@@ -5455,15 +5547,17 @@ THE SOFTWARE.
                 const weight = candidates[state] / peakScore;
                 if (weight > .28) salience[offset + state] = weight * 2.65 - 1.37 + (clarity - 1) * .88;
               }
+              if (accompaniment) findAccompaniment(frame, rms, bassBin, bassStrength, peakScore);
             }
-            if (frame % 192 === 0) self.postMessage({ progress: frame / frames });
+            if (frame % 192 === 0) self.postMessage({ progress: .87 * frame / frames });
           }
+          self.postMessage({ progress: .87 });
           const detected = traceMelody(salience, frames, lo, hi);
           const stable = detected.slice();
           for (let i = 1; i < frames - 1; i++) {
             if (detected[i - 1] && detected[i - 1] === detected[i + 1]) stable[i] = detected[i - 1];
           }
-          const notes = [];
+          let lead = [];
           for (let start = 0; start < frames;) {
             const pitch = stable[start];
             let stop = start + 1;
@@ -5471,24 +5565,30 @@ THE SOFTWARE.
             if (pitch && stop - start >= 3) {
               const time = start * hop / sampleRate;
               const level = Math.min(1, volume[start + 1] / Math.max(.015, peakSample * .31));
-              notes.push({ pitch, time, velocity: .47 + level * .44, length: (stop - start) * hop / sampleRate });
+              lead.push({ pitch, time, velocity: .47 + level * .44, length: (stop - start) * hop / sampleRate });
             }
             start = stop;
           }
-          const upper = notes.filter((note) => note.pitch >= 64);
-          const timeOn = notes.reduce((sum, note) => sum + note.length, 0);
+          const upper = lead.filter((note) => note.pitch >= 64);
+          const timeOn = lead.reduce((sum, note) => sum + note.length, 0);
           const upperTime = upper.reduce((sum, note) => sum + note.length, 0);
           if (upper.length >= 3 && upperTime > timeOn * .52) {
             const center = upper.reduce((sum, note) => sum + note.pitch * note.length, 0) / upperTime;
             const floor = Math.max(57, Math.min(64, Math.round(center - 15)));
-            return { notes: notes.filter((note) => note.pitch >= floor), bpm: estimateBpm(flux, sampleRate / hop) };
+            lead = lead.filter((note) => note.pitch >= floor);
           }
-          return { notes, bpm: estimateBpm(flux, sampleRate / hop) };
+          const result = { notes: lead, bpm: estimateBpm(flux, sampleRate / hop) };
+          if (accompaniment) {
+            result.backing = collectAccompaniment(accompaniment, lead, hop / sampleRate,
+              (progress) => self.postMessage({ progress }));
+          }
+          return result;
         }
 
         self.onmessage = (event) => {
           try {
-            self.postMessage({ result: analyze(event.data.samples, event.data.sampleRate) });
+            const { samples, sampleRate, includeBacking } = event.data;
+            self.postMessage({ result: analyze(samples, sampleRate, includeBacking) });
           } catch (error) {
             self.postMessage({ error: error.message });
           }
@@ -5739,7 +5839,6 @@ THE SOFTWARE.
               if (!saved?.buffer) return;
               const id = 'local:previous-midi';
               tracks.put({ id, kind: 'midi', name: recitalMidiName(saved.name), buffer: saved.buffer });
-              preferences.put(id, 'selectedTrack');
               preferences.delete('defaultMidi');
             };
           };
@@ -5760,9 +5859,9 @@ THE SOFTWARE.
 
       function recitalLibraryTransaction(db, mode, operation) {
         return new Promise((resolve, reject) => {
-          const transaction = db.transaction(['tracks', 'preferences'], mode);
+          const transaction = db.transaction('tracks', mode);
           transaction.onabort = () => reject(transaction.error || new Error('Storage transaction aborted'));
-          const result = operation(transaction.objectStore('tracks'), transaction.objectStore('preferences'));
+          const result = operation(transaction.objectStore('tracks'));
           transaction.oncomplete = () => resolve(result);
         });
       }
@@ -5902,9 +6001,9 @@ THE SOFTWARE.
           ...loadBundledMidi(),
           ['builtin:winter-dance', makeDemoScore()]
         ]);
-        const firstBuiltInTrack = 'builtin:jingle-bells';
+        const defaultTrackId = 'builtin:silent-night';
         const localTracks = new Map();
-        let selectedTrack = firstBuiltInTrack;
+        let selectedTrack = defaultTrackId;
         let score = builtInTracks.get(selectedTrack);
         let playhead = 0;
         let playback = null;
@@ -6027,7 +6126,7 @@ THE SOFTWARE.
             const note = score.notes[playback.cursor];
             const at = playback.startsAt + (note.time - playback.from) / playback.rate;
             if (at > through) break;
-            if (at >= now - 0.07) play(note.pitch, Math.max(at, now), note.velocity);
+            if (at >= now - 0.07) play(note.pitch, Math.max(at, now), note.velocity, note.gain);
           }
           updateMeter(seconds);
           updateVideo(seconds);
@@ -6068,12 +6167,14 @@ THE SOFTWARE.
           const from = playback.visualCursor;
           playback.visualCursor = through + 1;
           if (elapsed - playback.lastBounceAt < .12) return;
-          let note = score.notes[through];
-          for (let index = through - 1; index >= from && note.time - score.notes[index].time < .065; index--) {
+          let note;
+          for (let index = through; index >= from; index--) {
             const candidate = score.notes[index];
-            if (candidate.pitch > note.pitch && candidate.velocity > .3) note = candidate;
+            if (seconds - candidate.time > .19 || (note && note.time - candidate.time >= .065)) break;
+            if ((candidate.gain ?? 1) < 1) continue;
+            if (!note || (candidate.pitch > note.pitch && candidate.velocity > .3)) note = candidate;
           }
-          if (seconds - note.time > .19) return;
+          if (!note) return;
           const height = clamp((note.pitch - 45) / 52, .07, .88);
           const available = mochiItems.filter((item) => !item.isDragged && item !== playback.lastMochi);
           const near = available.filter((item) => Math.abs(item.hNorm - height) < .15);
@@ -6164,7 +6265,8 @@ THE SOFTWARE.
               const name = file.name.replace(/\.(mp3|mp4)$/i, '') || '导入曲目';
               const converted = {
                 name: name + ' · 八音盒',
-                notes: data.result.notes,
+                notes: [...data.result.notes, ...data.result.backing]
+                  .sort((a, b) => a.time - b.time || (b.gain ?? 1) - (a.gain ?? 1)),
                 duration: audio.duration,
                 tempos: [{ time: 0, beat: 0, bpm: data.result.bpm }]
               };
@@ -6174,7 +6276,8 @@ THE SOFTWARE.
               if (isVideo) loadVideoFile(file, true);
               else if (videoFile?.fromConversion) removeVideo();
             };
-            request.worker.postMessage({ samples: audio.samples, sampleRate: audio.sampleRate }, [audio.samples.buffer]);
+            request.worker.postMessage(
+              { samples: audio.samples, sampleRate: audio.sampleRate, includeBacking: true }, [audio.samples.buffer]);
           } catch (error) {
             if (conversion !== request) return;
             cancelConversion();
@@ -6230,19 +6333,9 @@ THE SOFTWARE.
 
         const libraryReady = openRecitalLibrary().then(async (db) => {
           try {
-            const [entries, selected] = await recitalLibraryTransaction(db, 'readonly', (tracks, preferences) => [
-              tracks.getAll(), preferences.get('selectedTrack')
-            ]);
+            const entries = await recitalLibraryTransaction(db, 'readonly', (tracks) => tracks.getAll());
             for (const entry of entries.result) localTracks.set(entry.id, entry);
             renderLibrary();
-            const saved = selected.result;
-            if (!midiImport && !playback && !playhead && saved && saved !== selectedTrack) {
-              try {
-                selectScore(saved);
-              } catch (_) {
-                status.textContent = '上次选择的曲目无法读取。可以改选曲库里的其他曲目。';
-              }
-            }
             return db;
           } catch (error) {
             db.close();
@@ -6260,10 +6353,7 @@ THE SOFTWARE.
           let message;
           try {
             if (!db) throw new Error('Storage unavailable');
-            await recitalLibraryTransaction(db, 'readwrite', (tracks, preferences) => {
-              tracks.put(entry);
-              preferences.put(entry.id, 'selectedTrack');
-            });
+            await recitalLibraryTransaction(db, 'readwrite', (tracks) => tracks.put(entry));
             message = '已保存到本机曲库';
           } catch (_) {
             message = '曲目已加载。当前浏览器无法保存到本机曲库。';
@@ -6272,22 +6362,16 @@ THE SOFTWARE.
           return revision === midiImport;
         }
 
-        trackPicker.addEventListener('change', async () => {
+        trackPicker.addEventListener('change', () => {
           const id = trackPicker.value;
-          const revision = ++midiImport;
+          midiImport++;
           cancelConversion();
           try {
             selectScore(id);
             status.textContent = '';
-            const db = await libraryReady;
-            if (db && revision === midiImport) {
-              await recitalLibraryTransaction(db, 'readwrite', (_, preferences) => preferences.put(id, 'selectedTrack'));
-            }
           } catch (error) {
-            if (revision !== midiImport) return;
             trackPicker.value = selectedTrack;
-            status.textContent = selectedTrack === id ? '浏览器无法记住本次选曲。'
-              : (error.message || '无法读取这首曲目。');
+            status.textContent = error.message || '无法读取这首曲目。';
           }
         });
 
@@ -6324,18 +6408,12 @@ THE SOFTWARE.
           cancelConversion();
           localTracks.delete(id);
           renderLibrary();
-          selectScore(firstBuiltInTrack);
+          selectScore(defaultTrackId);
           status.textContent = '已从本机曲库移除';
           try {
             const db = await libraryReady;
             if (!db) return;
-            await recitalLibraryTransaction(db, 'readwrite', (tracks, preferences) => {
-              tracks.delete(id);
-              const selected = preferences.get('selectedTrack');
-              selected.onsuccess = () => {
-                if (selected.result === id) preferences.put(firstBuiltInTrack, 'selectedTrack');
-              };
-            });
+            await recitalLibraryTransaction(db, 'readwrite', (tracks) => tracks.delete(id));
           } catch (_) {
             if (!localTracks.has(id)) localTracks.set(id, entry);
             renderLibrary();
