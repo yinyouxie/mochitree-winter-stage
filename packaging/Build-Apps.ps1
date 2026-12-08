@@ -94,7 +94,7 @@ if ($Platform -ne 'Android') {
     $icon = Join-Path $icons 'MochiTree.ico'
     Invoke-BuildTool (Join-Path $framework 'csc.exe') @('/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001',
         "/reference:$core", "/reference:$forms", '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll',
-        '/reference:System.IO.Compression.dll', '/reference:System.Net.Http.dll',
+        '/reference:System.Configuration.dll', '/reference:System.IO.Compression.dll', '/reference:System.Net.Http.dll',
         "/out:$exe", "/win32icon:$icon", ('/win32manifest:' + (Join-Path $windows 'MochiTree.manifest')),
         (Join-Path $windows 'MochiTree.cs'), (Join-Path $windows 'StageUpdates.cs'))
     Copy-Item -LiteralPath $stage -Destination $payload -Recurse

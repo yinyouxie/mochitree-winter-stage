@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -54,6 +56,7 @@ internal sealed class StageUpdates
         string temporary = null;
         try
         {
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             using (var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }))
             using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(12)))
             {
@@ -85,6 +88,8 @@ internal sealed class StageUpdates
         catch (InvalidDataException) { }
         catch (UnauthorizedAccessException) { }
         catch (FormatException) { }
+        catch (ConfigurationErrorsException) { }
+        catch (TypeInitializationException) { }
         finally
         {
             if (temporary != null)
