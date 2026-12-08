@@ -4,6 +4,8 @@
   <meta charset="UTF-8" data-inspector-id="html:c99830a5:2" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" data-inspector-id="html:c99830a5:3" />
   <title>冬夜奶娃演奏台</title>
+  <link rel="icon" type="image/png" href="./app-icon.png">
+  <link rel="apple-touch-icon" href="./app-icon.png">
   <meta name="description" content="用奶龙树演奏多首圣诞乐曲和本机 MIDI，支持 MP3、MP4 主旋律转写和静音 PV 背景。">
   <script>
 /*
@@ -1741,8 +1743,8 @@ THE SOFTWARE.
       gap: 6px;
     }
 
-    #mochiRecital #recitalConvertChoose {
-      grid-column: 1 / -1;
+    #mochiRecital #recitalConvertChoose,
+    #mochiRecital #recitalConvertVideoChoose {
       background: rgba(255, 220, 135, .13);
     }
 
@@ -1873,11 +1875,13 @@ THE SOFTWARE.
       </div>
       <div id="recitalMediaSettings" class="recital-settings" hidden>
         <div class="recital-files">
-          <button id="recitalConvertChoose" type="button" aria-label="转换 MP3 或 MP4，突出主旋律并弱化伴奏">转换 MP3 / MP4</button>
+          <button id="recitalConvertChoose" type="button" aria-label="从本机文件选择 MP3 并转换">转换 MP3</button>
+          <button id="recitalConvertVideoChoose" type="button" aria-label="选择 MP4 并转换">转换 MP4</button>
           <button id="recitalMidiChoose" type="button">导入 MIDI</button>
           <button id="recitalVideoChoose" type="button">导入背景 PV</button>
         </div>
-        <input type="file" id="recitalConvertFile" accept=".mp3,.mp4,audio/mpeg,video/mp4" hidden>
+        <input type="file" id="recitalConvertFile" accept=".mp3,audio/mpeg" hidden>
+        <input type="file" id="recitalConvertVideoFile" accept=".mp4,video/mp4,audio/mp4" hidden>
         <input type="file" id="recitalMidiFile" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
         <input type="file" id="recitalVideoFile" accept="video/*,.mp4,.webm,.mov,.m4v" hidden>
         <button id="recitalRemoveTrack" type="button" hidden>从本机曲库移除</button>
@@ -6220,11 +6224,16 @@ THE SOFTWARE.
           conversion = null;
         }
 
-        get('ConvertChoose').addEventListener('click', () => converterInput.click());
-        converterInput.addEventListener('change', async () => {
-          const file = converterInput.files[0];
-          converterInput.value = '';
-          if (!file) return;
+        for (const [button, input] of [['ConvertChoose', converterInput], ['ConvertVideoChoose', get('ConvertVideoFile')]]) {
+          get(button).addEventListener('click', () => input.click());
+          input.addEventListener('change', () => {
+            const file = input.files[0];
+            input.value = '';
+            if (file) convertMedia(file);
+          });
+        }
+
+        async function convertMedia(file) {
           const isVideo = /\.mp4$/i.test(file.name) || file.type === 'video/mp4';
           if (!isVideo && !/\.mp3$/i.test(file.name) && file.type !== 'audio/mpeg') {
             status.textContent = '请选择 MP3 或 MP4 文件。';
@@ -6283,7 +6292,7 @@ THE SOFTWARE.
             cancelConversion();
             status.textContent = error.message || '无法转换这个文件。';
           }
-        });
+        }
 
         get('Rate').addEventListener('change', (event) => {
           const rate = Number(event.currentTarget.value);

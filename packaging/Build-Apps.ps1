@@ -21,23 +21,9 @@ function Invoke-BuildTool([string]$File, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$(Split-Path -Leaf $File) exited with $LASTEXITCODE" }
 }
 
-function Replace-StageText([string]$Source, [string]$Find, [string]$Replace) {
-    if ([regex]::Matches($Source, [regex]::Escape($Find)).Count -ne 1) {
-        throw "Expected one occurrence of $Find in the web stage"
-    }
-    $Source.Replace($Find, $Replace)
-}
-
-$utf8 = [Text.UTF8Encoding]::new($false)
-$html = [IO.File]::ReadAllText((Join-Path $repo 'index.html')).Replace("`r`n", "`n")
-$html = Replace-StageText $html '</head>' ("  <script src=`"./native.js`"></script>`n</head>")
-$handsCdn = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'
-if ([regex]::Matches($html, [regex]::Escape($handsCdn)).Count -ne 2) { throw 'MediaPipe URLs have changed' }
-$html = $html.Replace($handsCdn, './hands/')
-$html = Replace-StageText $html "window.location.href.split('#')[0]" "'https://yinyouxie.github.io/mochitree-winter-stage/'"
-$html = Replace-StageText $html "        if (!latestPosterDataUrl) return;" "        if (!latestPosterDataUrl) return;`n        if (window.saveMochiPostcard?.(latestPosterDataUrl)) return;"
-[IO.File]::WriteAllText((Join-Path $stage 'index.html'), $html, $utf8)
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'native.js'), (Join-Path $repo 'scenery') -Destination $stage -Recurse
+$stageBuilder = Join-Path $PSScriptRoot 'prepare_stage.py'
+Invoke-BuildTool (Get-Command python -CommandType Application | Select-Object -First 1).Source @('-B', $stageBuilder, $stage)
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'native.js') -Destination $stage
 
 $hands = (New-Item -ItemType Directory -Path (Join-Path $stage 'hands')).FullName
 $handsFiles = @('hands.js', 'hands.binarypb', 'hands_solution_packed_assets.data', 'hands_solution_packed_assets_loader.js',
@@ -48,7 +34,7 @@ foreach ($asset in $handsFiles) {
 }
 $licenses = (New-Item -ItemType Directory -Path (Join-Path $stage 'licenses')).FullName
 Copy-Item -LiteralPath (Join-Path $tools 'mediapipe-LICENSE.txt') -Destination $licenses
-& (Join-Path $PSScriptRoot 'New-AppIcon.ps1') -OutputDirectory $icons
+& (Join-Path $PSScriptRoot 'New-AppIcon.ps1') -Source (Join-Path $repo 'app-icon.png') -OutputDirectory $icons
 
 if ($Platform -ne 'Windows') {
     if (!$AndroidKeystore -or !$env:MOCHITREE_ANDROID_SIGN_PASSWORD) {
@@ -72,7 +58,8 @@ if ($Platform -ne 'Windows') {
     Invoke-BuildTool (Join-Path $buildTools 'aapt2.exe') @('compile', '--dir', (Split-Path -Parent $res), '-o', $resources)
     Invoke-BuildTool (Join-Path $buildTools 'aapt2.exe') @('link', '-I', $androidJar, '--manifest', (Join-Path $android 'AndroidManifest.xml'),
         '-o', $unsigned, $resources)
-    Invoke-BuildTool $javac @('--release', '8', '-encoding', 'UTF-8', '-classpath', $androidJar, '-d', $classes, (Join-Path $android 'MainActivity.java'))
+    $sources = @(Get-ChildItem -LiteralPath $android -File -Filter '*.java' | Select-Object -ExpandProperty FullName)
+    Invoke-BuildTool $javac (@('--release', '8', '-encoding', 'UTF-8', '-classpath', $androidJar, '-d', $classes) + $sources)
     $classFiles = @(Get-ChildItem -LiteralPath $classes -Recurse -File -Filter '*.class' | Select-Object -ExpandProperty FullName)
     Invoke-BuildTool $java (@('-cp', (Join-Path $buildTools 'lib/d8.jar'), 'com.android.tools.r8.D8', '--release',
         '--min-api', '26', '--lib', $androidJar, '--output', $dex) + $classFiles)
@@ -107,7 +94,9 @@ if ($Platform -ne 'Android') {
     $icon = Join-Path $icons 'MochiTree.ico'
     Invoke-BuildTool (Join-Path $framework 'csc.exe') @('/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001',
         "/reference:$core", "/reference:$forms", '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll',
-        "/out:$exe", "/win32icon:$icon", ('/win32manifest:' + (Join-Path $windows 'MochiTree.manifest')), (Join-Path $windows 'MochiTree.cs'))
+        '/reference:System.IO.Compression.dll', '/reference:System.Net.Http.dll',
+        "/out:$exe", "/win32icon:$icon", ('/win32manifest:' + (Join-Path $windows 'MochiTree.manifest')),
+        (Join-Path $windows 'MochiTree.cs'), (Join-Path $windows 'StageUpdates.cs'))
     Copy-Item -LiteralPath $stage -Destination $payload -Recurse
     Copy-Item -LiteralPath $core, $forms, $loader, (Join-Path $windows 'MochiTree.exe.config') -Destination $payload
     $legal = (New-Item -ItemType Directory -Path (Join-Path $payload 'licenses')).FullName

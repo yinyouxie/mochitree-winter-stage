@@ -11,10 +11,10 @@ SetCompressor /SOLID lzma
 Icon "${APP_ICON}"
 UninstallIcon "${APP_ICON}"
 
-VIProductVersion "1.0.0.0"
+VIProductVersion "1.1.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "冬夜奶娃演奏台"
 VIAddVersionKey /LANG=1033 "FileDescription" "冬夜奶娃演奏台 Windows 安装程序"
-VIAddVersionKey /LANG=1033 "FileVersion" "1.0.0"
+VIAddVersionKey /LANG=1033 "FileVersion" "1.1.0"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "MochiTree"
 
 !insertmacro MUI_PAGE_WELCOME
@@ -44,7 +44,7 @@ Section "MochiTree"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "冬夜奶娃演奏台"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\MochiTree.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "1.0.0"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "1.1.0"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1

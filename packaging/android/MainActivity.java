@@ -24,11 +24,15 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -38,12 +42,20 @@ public final class MainActivity extends Activity {
     private static final int SAVE_IMAGE = 11;
     private static final int WEB_MEDIA_PERMISSION = 12;
     private static final String PNG_PREFIX = "data:image/png;base64,";
+    private static final Map<String, String> ASSET_HEADERS;
+    static {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("X-Content-Type-Options", "nosniff");
+        headers.put("Cache-Control", "no-store");
+        ASSET_HEADERS = Collections.unmodifiableMap(headers);
+    }
 
     private WebView player;
     private ValueCallback<Uri[]> fileSelection;
     private PermissionRequest pendingPermission;
     private WebMessagePort postcardPort;
     private byte[] pendingPostcard;
+    private volatile StageUpdates stageUpdate;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -69,7 +81,16 @@ public final class MainActivity extends Activity {
         frame.addView(player, new FrameLayout.LayoutParams(-1, -1));
         setContentView(frame);
         frame.requestApplyInsets();
-        player.loadUrl(START_PAGE);
+        File data = getFilesDir();
+        new Thread(() -> {
+            StageUpdates cached = StageUpdates.load(data);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                stageUpdate = cached;
+                player.loadUrl(START_PAGE);
+            });
+            StageUpdates.refresh(data, cached);
+        }, "mochitree-update").start();
     }
 
     private static boolean isAppOrigin(Uri address) {
@@ -85,7 +106,7 @@ public final class MainActivity extends Activity {
             Uri address = request.getUrl();
             if (request.isForMainFrame() && isStage(address)) return false;
             String scheme = address.getScheme();
-            if (request.isForMainFrame() && !isAppOrigin(address)
+            if (request.isForMainFrame() && request.hasGesture() && !isAppOrigin(address)
                     && ("https".equals(scheme) || "http".equals(scheme))) {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, address));
@@ -100,11 +121,14 @@ public final class MainActivity extends Activity {
             Uri address = request.getUrl();
             if (!isAppOrigin(address) || !"GET".equals(request.getMethod())) return missing();
             String path = address.getPath();
-            if (path == null || !path.matches("/assets/(index\\.html|native\\.js|scenery/[a-z-]+\\.jpg|hands/[a-z0-9_.-]+)")) return missing();
+            if (path == null || !path.matches("/assets/(index\\.html|native\\.js|app-icon\\.png|scenery/[a-z0-9-]+\\.jpg|hands/[a-z0-9_.-]+)")) return missing();
             try {
+                String asset = path.substring("/assets/".length());
+                StageUpdates update = stageUpdate;
+                byte[] overrides = update == null ? null : update.asset(asset);
+                InputStream body = overrides == null ? getAssets().open(asset) : new ByteArrayInputStream(overrides);
                 return new WebResourceResponse(mimeType(path), path.endsWith(".html") || path.endsWith(".js") ? "utf-8" : null,
-                    200, "OK", Collections.singletonMap("X-Content-Type-Options", "nosniff"),
-                    getAssets().open(path.substring("/assets/".length())));
+                    200, "OK", ASSET_HEADERS, body);
             } catch (IOException error) {
                 return missing();
             }
@@ -245,6 +269,7 @@ public final class MainActivity extends Activity {
 
     private static String mimeType(String path) {
         if (path.endsWith(".html")) return "text/html";
+        if (path.endsWith(".png")) return "image/png";
         if (path.endsWith(".jpg")) return "image/jpeg";
         if (path.endsWith(".js")) return "text/javascript";
         if (path.endsWith(".wasm")) return "application/wasm";

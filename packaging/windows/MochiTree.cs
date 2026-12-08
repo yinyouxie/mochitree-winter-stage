@@ -14,8 +14,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("冬夜奶娃演奏台")]
 [assembly: AssemblyDescription("冬夜奶娃演奏台")]
 [assembly: AssemblyProduct("冬夜奶娃演奏台")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 internal static class Program
 {
@@ -99,12 +99,13 @@ internal sealed class StageWindow : Form
             "MochiTree", "WebView2");
         var environment = await CoreWebView2Environment.CreateAsync(null, profile);
         await stage.EnsureCoreWebView2Async(environment);
+        var updateDirectory = Path.Combine(environment.UserDataFolder, "StageUpdates");
+        var update = await Task.Run(() => StageUpdates.Load(updateDirectory));
         if (IsDisposed) return;
         var web = stage.CoreWebView2;
         web.Settings.AreDevToolsEnabled = false;
         web.Settings.AreDefaultContextMenusEnabled = false;
         web.Settings.AreHostObjectsAllowed = false;
-        web.SetVirtualHostNameToFolderMapping(AppHost, assets, CoreWebView2HostResourceAccessKind.Deny);
         web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All,
             CoreWebView2WebResourceRequestSourceKinds.All);
         web.WebResourceRequested += (sender, args) =>
@@ -113,6 +114,8 @@ internal sealed class StageWindow : Form
             if (!Uri.TryCreate(args.Request.Uri, UriKind.Absolute, out address)
                 || ((address.Scheme == "https" || address.Scheme == "http") && !IsAppOrigin(address)))
                 args.Response = environment.CreateWebResourceResponse(null, 403, "Forbidden", "");
+            else if (IsAppOrigin(address))
+                args.Response = LocalAsset(environment, args.Request.Method, address.AbsolutePath, assets, update);
         };
         web.NavigationStarting += (sender, args) =>
         {
@@ -136,6 +139,38 @@ internal sealed class StageWindow : Form
         };
         web.WebMessageReceived += SavePostcard;
         web.Navigate(StartPage);
+        await Task.Run(() => StageUpdates.Refresh(updateDirectory, update));
+    }
+
+    private static CoreWebView2WebResourceResponse LocalAsset(CoreWebView2Environment environment,
+        string method, string urlPath, string assets, StageUpdates update)
+    {
+        var path = urlPath.TrimStart('/');
+        if (method != "GET" || !System.Text.RegularExpressions.Regex.IsMatch(path,
+                "\\A(?:index\\.html|native\\.js|app-icon\\.png|scenery/[a-z0-9-]+\\.jpg|hands/[a-z0-9_.-]+)\\z"))
+            return environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+        try
+        {
+            var cached = update == null ? null : update.Asset(path);
+            Stream body = cached != null ? (Stream)new MemoryStream(cached, false) : File.OpenRead(Path.Combine(assets, path));
+            return environment.CreateWebResourceResponse(body, 200, "OK", "Content-Type: " + MimeType(path)
+                + "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff");
+        }
+        catch (IOException) { return environment.CreateWebResourceResponse(null, 404, "Not Found", ""); }
+        catch (UnauthorizedAccessException) { return environment.CreateWebResourceResponse(null, 403, "Forbidden", ""); }
+    }
+
+    private static string MimeType(string path)
+    {
+        switch (Path.GetExtension(path))
+        {
+            case ".html": return "text/html; charset=utf-8";
+            case ".js": return "text/javascript; charset=utf-8";
+            case ".png": return "image/png";
+            case ".jpg": return "image/jpeg";
+            case ".wasm": return "application/wasm";
+            default: return "application/octet-stream";
+        }
     }
 
     private static bool IsAppOrigin(Uri address)
